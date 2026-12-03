@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Promoções</title>
+    <link rel="stylesheet" href="estilo.css">
+    <script type="text/javascript" src="promocao.js"></script>
+</head>
+<body class="lista" onload="buscarPromocoes()">
+    <h2>Promoções</h2>
+
+    <button onclick="abrirFormulario()">+ Nova promoção</button>
+
+    <div id="painelForm" class="formulario oculto">
+        <h3>Cadastrar promoção</h3>
+        <label for="mensagem">Mensagem</label>
+        <input id="mensagem" type="text" value="">
+        <label for="dataExpiracao">Expira em</label>
+        <input id="dataExpiracao" type="date" value="">
+        <div class="form-acoes">
+            <button onclick="cadastrarPromocao()">Cadastrar</button>
+            <button class="btn-voltar" onclick="fecharFormulario()">Cancelar</button>
+        </div>
+    </div>
+
+    <div id="divPrincipal">Carregando...</div>
+
+    <button class="btn-voltar" onclick="window.location.href='../MenuPrincipal.html'">&lt;&lt; Voltar</button>
+</body>
+</html>

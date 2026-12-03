@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Gerar Orçamento</title>
+    <link rel="stylesheet" href="estilo.css">
+    <style>
+        /* Ajuste específico para a lista de itens com checkbox manter o padrão escuro do seu CSS */
+        .lista-selecao {
+            max-height: 150px;
+            overflow-y: auto;
+            padding: 12px 14px;
+            background: var(--preto);
+            border: 1px solid var(--borda);
+            border-radius: 8px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .item-check {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin: 0;
+            font-size: 0.95rem;
+            font-weight: 400;
+            color: var(--texto);
+            cursor: pointer;
+        }
+
+        .item-check input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            margin: 0;
+            accent-color: var(--vermelho);
+            cursor: pointer;
+            flex: none;
+        }
+
+        .item-check:hover {
+            color: var(--vermelho);
+        }
+
+        .valor-total-box {
+            margin-top: 10px;
+            padding: 14px;
+            background: var(--preto);
+            border: 1px solid var(--vermelho);
+            border-radius: 8px;
+            text-align: center;
+            font-size: 1.15rem;
+            font-weight: 700;
+            color: var(--texto);
+        }
+
+        .valor-total-box span {
+            color: var(--vermelho);
+        }
+    </style>
+</head>
+<body>
+
+    <h2>Gerar Orçamento para Revisão</h2>
+
+    <div class="formulario">
+        <label for="revisaoSelect">Revisão Vinculada</label>
+        <select id="revisaoSelect" disabled>
+            <option value="">Carregando revisão...</option>
+        </select>
+
+        <div class="separador"></div>
+
+        <label>Serviços</label>
+        <div id="listaServicos" class="lista-selecao">Carregando serviços...</div>
+
+        <label>Peças</label>
+        <div id="listaPecas" class="lista-selecao">Carregando peças...</div>
+
+        <label>Fluidos / Óleos</label>
+        <div id="listaFluidos" class="lista-selecao">Carregando fluidos...</div>
+
+        <div class="separador"></div>
+
+        <div class="valor-total-box">
+            Valor Total: <span id="valorTotalExibido">R$ 0,00</span>
+        </div>
+
+        <button class="btn-enviar" onclick="salvarOrcamento()">Salvar Orçamento</button>
+    </div>
+
+    <button class="btn-voltar" onclick="window.location.href='ListaRevisao.html'">&lt;&lt; Voltar</button>
+
+<script>
+    const baseUrl = "http://localhost:8080/oficina";
+    let precosGlobais = { servicos: {}, pecas: {}, fluidos: {} };
+
+    // Pega o ID da revisão que veio na URL (ex: orcamento.html?revisaoId=3)
+    const urlParams = new URLSearchParams(window.location.search);
+    const revisaoIdUrl = urlParams.get("revisaoId");
+
+    window.onload = function() {
+        carregarRevisoes();
+        carregarServicos();
+        carregarPecas();
+        carregarFluidos();
+    };
+
+    function carregarRevisoes() {
+        fetch(baseUrl + "/revisao")
+            .then(res => res.json())
+            .then(lista => {
+                const select = document.getElementById("revisaoSelect");
+                select.innerHTML = "";
+                lista.forEach(r => {
+                    const opt = document.createElement("option");
+                    opt.value = r.id;
+                    opt.textContent = "Revisão #" + r.id + " - Placa: " + (r.veiculoPlaca || r.veiculo?.placa || "N/A");
+                    if (String(r.id) === String(revisaoIdUrl)) {
+                        opt.selected = true;
+                    }
+                    select.appendChild(opt);
+                });
+            })
+            .catch(err => alert("Erro ao carregar revisões: " + err.message));
+    }
+
+    function carregarServicos() {
+        fetch(baseUrl + "/servico")
+            .then(res => res.json())
+            .then(lista => {
+                const div = document.getElementById("listaServicos");
+                div.innerHTML = "";
+                if (lista.length === 0) { div.innerHTML = "Nenhum serviço cadastrado."; return; }
+                lista.forEach(s => {
+                    precosGlobais.servicos[s.id] = s.valor;
+                    div.innerHTML += `<div class="checkbox-item"><label><input type="checkbox" name="servico" value="${s.id}" onchange="calcularTotal()"> ${s.tipoServico} - R$ ${s.valor.toFixed(2)}</label></div>`;
+                });
+            });
+    }
+
+    function carregarPecas() {
+        fetch(baseUrl + "/peca")
+            .then(res => res.json())
+            .then(lista => {
+                const div = document.getElementById("listaPecas");
+                div.innerHTML = "";
+                if (lista.length === 0) { div.innerHTML = "Nenhuma peça cadastrada."; return; }
+                lista.forEach(p => {
+                    precosGlobais.pecas[p.id] = p.valor;
+                    div.innerHTML += `<div class="checkbox-item"><label><input type="checkbox" name="peca" value="${p.id}" onchange="calcularTotal()"> ${p.nome} - R$ ${p.valor.toFixed(2)}</label></div>`;
+                });
+            });
+    }
+
+    function carregarFluidos() {
+        fetch(baseUrl + "/fluido")
+            .then(res => res.json())
+            .then(lista => {
+                const div = document.getElementById("listaFluidos");
+                div.innerHTML = "";
+                if (lista.length === 0) { div.innerHTML = "Nenhum fluido cadastrado."; return; }
+                lista.forEach(f => {
+                    precosGlobais.fluidos[f.id] = f.valor;
+                    div.innerHTML += `<div class="checkbox-item"><label><input type="checkbox" name="fluido" value="${f.id}" onchange="calcularTotal()"> ${f.marca} (${f.tipo}) - R$ ${f.valor.toFixed(2)}</label></div>`;
+                });
+            });
+    }
+
+    function calcularTotal() {
+        let total = 0;
+
+        document.querySelectorAll('input[name="servico"]:checked').forEach(el => {
+            total += precosGlobais.servicos[el.value] || 0;
+        });
+        document.querySelectorAll('input[name="peca"]:checked').forEach(el => {
+            total += precosGlobais.pecas[el.value] || 0;
+        });
+        document.querySelectorAll('input[name="fluido"]:checked').forEach(el => {
+            total += precosGlobais.fluidos[el.value] || 0;
+        });
+
+        document.getElementById("valorTotalExibido").textContent = "Valor Total: R$ " + total.toLocaleString('pt-BR', { minimumFractionDigits: 2 });
+    }
+
+    function salvarOrcamento() {
+        const revisaoId = document.getElementById("revisaoSelect").value;
+        if (!revisaoId) {
+            alert("Selecione uma revisão válida.");
+            return;
+        }
+
+        const servicosIds = Array.from(document.querySelectorAll('input[name="servico"]:checked')).map(el => Number(el.value));
+        const pecasIds = Array.from(document.querySelectorAll('input[name="peca"]:checked')).map(el => Number(el.value));
+        const fluidosIds = Array.from(document.querySelectorAll('input[name="fluido"]:checked')).map(el => Number(el.value));
+
+        const dto = {
+            revisaoId: Number(revisaoId),
+            servicosIds: servicosIds,
+            pecasIds: pecasIds,
+            fluidosIds: fluidosIds
+        };
+
+        fetch(baseUrl + "/orcamento", {
+            method: "POST",
+            headers: {
+                'Accept': 'application/json',
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(dto)
+        })
+        .then(async res => {
+            if (!res.ok) throw new Error("Erro ao salvar orçamento.");
+            alert("Orçamento gerado com sucesso!");
+            window.location.href = "ListaRevisao.html";
+        })
+        .catch(err => alert("Erro: " + err.message));
+    }
+</script>
+
+</body>
+</html>
